@@ -4,17 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daily Brief</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ff6600">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23ff6600'/%3E%3Crect x='3' y='3' width='26' height='26' rx='3' fill='none' stroke='white' stroke-width='2'/%3E%3Ctext x='16' y='24' font-size='21' font-family='Verdana,sans-serif' font-weight='bold' text-anchor='middle' fill='white'%3ED%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="wrap">
   <div id="bar"><span class="logo">D</span><b class="brand">Daily Brief</b>
-    <nav id="nav" hidden><a href="#today">today</a> | <a href="#past">past</a> | <a href="#categories">categories</a> | <a href="#about">about</a></nav>
+    <nav id="nav" hidden><a href="#today">today</a> | <a href="#past">past</a> | <a href="#categories">categories</a> | <a href="#about">about</a> | <a href="#" id="lock">lock</a></nav>
   </div>
   <form id="gate" class="head">
     <p>Enter passphrase to decrypt your briefs.</p>
     <input id="pass" type="password" autocomplete="current-password" autofocus>
     <button type="submit">unlock</button>
+    <label><input type="checkbox" id="remember"> Remember on this device (anyone using this browser profile can then open your briefs)</label>
     <div id="msg" class="meta"></div>
   </form>
   <div id="main"></div>
