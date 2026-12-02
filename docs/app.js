@@ -1,4 +1,4 @@
-let KEY = null, INDEX = null, CUR = [], F = {f: 'all', q: ''}, LATEST = false;
+let KEY = null, INDEX = null, CUR = [], F = {f: 'all', q: ''}, LATEST = false, PROMO_OPEN = false, CHK_OPEN = false;
 const CACHE = {};
 const ORDER = {Important: 0, Normal: 1, Promotional: 2};
 const main = document.getElementById('main');
@@ -63,9 +63,12 @@ function visible() {
 }
 function listHTML() {
   const L = visible(), open = L.filter(e => !DONE.has(e.id)), chk = L.filter(e => DONE.has(e.id));
-  const sec = a => a.map((e, i) => entry(e, i + 1, e._d)).join('');
-  let h = open.length ? sec(open) : `<p class="empty">${L.length ? 'All checked. Nothing left here.' : 'Nothing matches.'}</p>`;
-  if (chk.length) h += `<div class="sechead">Checked (${chk.length})</div>` + sec(chk);
+  const sec = (a, n = 0) => a.map((e, i) => entry(e, n + i + 1, e._d)).join('');
+  const promo = open.filter(e => e.importance === 'Promotional'), core = open.filter(e => e.importance !== 'Promotional');
+  const forced = F.f === 'promo' || !!F.q, showPromo = PROMO_OPEN || forced;
+  let h = core.length ? sec(core) : `<p class="empty">${!L.length ? 'Nothing matches.' : promo.length ? 'Nothing important or normal left.' : 'All checked. Nothing left here.'}</p>`;
+  if (promo.length) h += `<div class="sechead">Promotional and newsletters (${promo.length}) ${forced ? '' : `<a href="#" data-promo>${showPromo ? 'hide' : 'show'}</a>`}</div>` + (showPromo ? sec(promo, core.length) : '');
+  if (chk.length) h += `<div class="sechead">Checked (${chk.length}) <a href="#" data-chk>${CHK_OPEN ? 'hide' : 'show'}</a></div>` + (CHK_OPEN ? sec(chk) : '');
   return h;
 }
 function listView(head, E) {
@@ -77,10 +80,10 @@ const relist = () => { document.querySelector('.tools').outerHTML = tools(); doc
 function entry(e, i, date) {
   const act = [e.action && 'Action: ' + e.action, e.deadline && 'Deadline: ' + e.deadline, e.reply_required && 'Reply required'].filter(Boolean);
   const done = DONE.has(e.id);
-  return `<div class="item${e.importance === 'Important' ? ' imp' : ''}${done ? ' done' : ''}" data-id="${esc(e.id)}"><span class="num">${i}.</span><div class="body">
+  return `<div class="item${e.importance === 'Important' ? ' imp' : ''}${done ? ' done' : ''}" data-id="${esc(e.id)}"><span class="num">${i}.</span><input type="checkbox" class="chk" data-done ${done ? 'checked' : ''} aria-label="check this email"><div class="body">
     <a class="t" href="#" data-toggle>${esc(e.subject)}</a>
     <div class="meta">${esc(e.sender_name)} | ${date ? esc(date) + ' ' : ''}${e.received.slice(11, 16)} IST | ${esc(e.category)} |
-      <span class="${e.importance === 'Important' ? 'imp' : ''}">${esc(e.importance)}</span> | <a href="#" data-toggle>details</a> | <a href="#" data-done>${done ? 'uncheck' : 'check'}</a></div>
+      <span class="${e.importance === 'Important' ? 'imp' : ''}">${esc(e.importance)}</span> | <a href="#" data-toggle>details</a></div>
     <div class="sum">${esc(e.summary)}</div>
     ${act.length ? `<div class="act">${esc(act.join(' | '))}</div>` : ''}
     <div class="more" hidden>
@@ -104,8 +107,16 @@ function dayView(d, b) {
   return E.length ? listView(head, E) : head + '<p class="empty">No emails received on this day.</p>';
 }
 
+function banner() {
+  const ist = new Date(Date.now() + 19800000);
+  const expected = new Date(ist.getTime() - (ist.getUTCHours() < 9 ? 2 : 1) * 86400000).toISOString().slice(0, 10);
+  const latest = INDEX.days.length ? INDEX.days[0].date : null;
+  if (latest && latest >= expected) return '';
+  return `<div class="warn">${latest ? `Latest brief is for ${esc(latest)}, but ${esc(expected)} was expected.` : 'No briefs yet.'} The daily job may have failed. Check the Actions tab on GitHub.</div>`;
+}
+
 async function route() {
-  F = {f: 'all', q: ''}; LATEST = false;
+  F = {f: 'all', q: ''}; LATEST = false; PROMO_OPEN = CHK_OPEN = false;
   const h = location.hash.slice(1) || 'today', days = INDEX.days;
   let html;
   try {
@@ -124,7 +135,7 @@ async function route() {
     } else if (h === 'about') html = '<div class="head"><b>About</b></div><p>Daily Brief shows AI-generated summaries of yesterday\'s email. Summaries can be wrong; open the original in Gmail before acting on anything important.</p>';
     else html = '<p class="empty">Page not found.</p>';
   } catch (err) { html = '<p class="empty">Could not load this page.</p>'; }
-  main.innerHTML = html;
+  main.innerHTML = banner() + html;
   refreshStats();
   window.scrollTo(0, 0);
 }
@@ -163,6 +174,8 @@ document.addEventListener('click', ev => {
     if (L.length && confirm(`Mark ${L.length} email(s) as checked?`)) { L.forEach(e => DONE.add(e.id)); saveDone(); relist(); refreshStats(); }
     return;
   }
+  if (t.closest('[data-promo]')) { ev.preventDefault(); PROMO_OPEN = !PROMO_OPEN; relist(); return; }
+  if (t.closest('[data-chk]')) { ev.preventDefault(); CHK_OPEN = !CHK_OPEN; relist(); return; }
   if (t.closest('#lock')) { ev.preventDefault(); forgetKey().catch(() => {}).then(() => location.reload()); return; }
   if (!it) return;
   if (t.closest('[data-toggle]')) { ev.preventDefault(); toggleMore(it); }

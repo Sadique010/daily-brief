@@ -35,3 +35,6 @@ a{color:#000}
 .keys{font-size:8pt;color:#828282;margin-bottom:8px}
 #gate label{font-size:8pt;color:#444;display:block;margin:6px 0}
 .sechead{margin:16px 0 6px;padding-top:4px;border-top:1px solid #c7c7bd;color:#828282;font-weight:bold;font-size:9pt}
+.chk{width:16px;height:16px;margin:2px 4px 0 2px;cursor:pointer;accent-color:#ff6600;flex:none}
+.warn{background:#fff3cd;border:1px solid #e0c36a;padding:4px 8px;margin-bottom:8px;font-size:9pt}
+.sechead a{font-weight:normal;font-size:8pt;color:#828282;margin-left:6px}
