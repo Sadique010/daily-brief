@@ -50,7 +50,7 @@ def write_index():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--date")
+    ap.add_argument("--date", help="the day whose mail to fetch (default: yesterday, IST)")
     ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()
     now = dt.datetime.now(IST)
@@ -66,6 +66,7 @@ def main():
         data = decrypt_obj(open(f"docs/data/{day}.enc").read(), get_key())
     else:
         data = {"date": str(day), "emails": [], "failed_items": []}
+    data.pop("window", None)
     done = {e["id"] for e in data["emails"]}
 
     svc = get_service()
