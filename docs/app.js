@@ -41,10 +41,10 @@ const getDay = async d => CACHE[d] || (CACHE[d] = await dec(d + '.enc'));
 function entry(e, i) {
   const done = DONE.has(e.id);
   const todo = [e.action && 'Action: ' + e.action, e.deadline && 'Deadline: ' + e.deadline, e.reply_required && 'Reply needed'].filter(Boolean);
-  return `<div class="item${done ? ' done' : ''}" data-id="${esc(e.id)}"><span class="num">${i}.</span>
+  return `<div class="item${done ? ' done' : ''}" data-id="${esc(e.id)}" data-imp="${esc(e.importance)}"><span class="num">${i}.</span>
     <input type="checkbox" class="chk" data-check ${done ? 'checked' : ''} aria-label="checked">
     <div class="body"><a class="t" href="#" data-more>${esc(e.subject)}</a>
-    <div class="meta">${esc(e.sender_name)} | ${e.received.slice(11, 16)} | ${esc(e.category)} | <a href="${gmail(e.id)}" target="_blank" rel="noopener">open in Gmail</a> | <a href="#" data-more>more</a></div>
+    <div class="meta">${e.importance === 'Important' ? '<span class="imp">Important</span>' : ''}<span>${esc(e.sender_name)}</span><span>${e.received.slice(11, 16)}</span><span class="pill">${esc(e.category)}</span><a href="${gmail(e.id)}" target="_blank" rel="noopener">open in Gmail</a><a href="#" data-more>more</a></div>
     <div class="sum">${esc(e.summary)}</div>
     ${todo.length ? `<div class="act">${esc(todo.join(' | '))}</div>` : ''}
     <div class="more" hidden><b>From:</b> ${esc(e.sender_name)} &lt;${esc(e.sender_email)}&gt;<br><b>Key points:</b> ${esc(e.details || 'None')}</div></div></div>`;
