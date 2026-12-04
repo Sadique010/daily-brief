@@ -1,4 +1,4 @@
-let KEY = null, INDEX = null, CUR = [], PROMO = false, CHK = false, LATEST = false, SELID = null, TOAST_T;
+let KEY = null, INDEX = null, CUR = [], PROMO = false, CHK = false, LATEST = false, SELID = null, TOAST_T, CURD = null, LASTCHK = 0;
 const CACHE = {}, ORDER = {Important: 0, Normal: 1, Promotional: 2};
 const main = document.getElementById('main');
 let DONE = new Set();
@@ -44,7 +44,13 @@ async function dec(file) {
   const raw = b64(await r.text());
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: raw.slice(0, 12)}, KEY, raw.slice(12))));
 }
-const getDay = async d => CACHE[d] || (CACHE[d] = await dec(d + '.enc'));
+let MUTED = new Set();
+try { MUTED = new Set(JSON.parse(localStorage.getItem('muted') || '[]')); } catch (e) {}
+const saveMuted = () => { try { localStorage.setItem('muted', JSON.stringify([...MUTED])); } catch (e) {} };
+const muteDay = b => { (b.emails || []).forEach(e => { e.orig = e.orig || e.importance; e.importance = MUTED.has(e.sender_email) ? 'Promotional' : e.orig; }); return b; };
+const getDay = async d => CACHE[d] || (CACHE[d] = muteDay(await dec(d + '.enc')));
+const loadAll = () => Promise.all(INDEX.days.map(d => getDay(d.date).catch(() => {}))).then(refresh);
+function markDone(id) { if (DONE.has(id)) return; DONE.add(id); persist(); refresh(); toast('Checked', () => toggle(id)); }
 
 function entry(e, i) {
   const done = DONE.has(e.id), promo = e.importance === 'Promotional';
@@ -55,8 +61,8 @@ function entry(e, i) {
     <a class="t" href="#" data-more>${esc(e.subject)}</a>
     <div class="sum">${esc(e.summary)}</div>
     ${todo.length ? `<div class="act">${esc(todo.join(' | '))}</div>` : ''}
-    <div class="meta"><a href="${gmail(e.id)}" target="_blank" rel="noopener">open in Gmail</a><a href="#" data-more>more</a></div>
-    <div class="more" hidden>${promo ? esc(e.summary) + '<br>' : ''}<b>From:</b> ${esc(e.sender_name)} &lt;${esc(e.sender_email)}&gt;<br><b>Key points:</b> ${esc(e.details || 'None')}</div></div></div>`;
+    <div class="meta"><a class="gm" href="${gmail(e.id)}" target="_blank" rel="noopener" title="Open in Gmail" aria-label="Open in Gmail"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4caf50" d="M45 16.2l-5 2.75-5 4.75V40h7a3 3 0 0 0 3-3V16.2z"/><path fill="#1e88e5" d="M3 16.2l3.614 1.71L13 23.7V40H6a3 3 0 0 1-3-3V16.2z"/><path fill="#e53935" d="M35 11.2L24 19.45 13 11.2 12 17l1 6.7 11 8.25 11-8.25 1-6.7z"/><path fill="#c62828" d="M3 12.298V16.2l10 7.5V11.2L9.876 8.859A4.298 4.298 0 0 0 3 12.298z"/><path fill="#fbc02d" d="M45 12.298V16.2l-10 7.5V11.2l3.124-2.341A4.298 4.298 0 0 1 45 12.298z"/></svg></a><a href="#" data-more>more</a></div>
+    <div class="more" hidden>${promo ? esc(e.summary) + '<br>' : ''}<b>From:</b> ${esc(e.sender_name)} &lt;${esc(e.sender_email)}&gt;<br><b>Key points:</b> ${esc(e.details || 'None')}<br><a href="#" data-mute>${MUTED.has(e.sender_email) ? 'Unmute sender' : 'Mute sender'}</a></div></div></div>`;
 }
 function listHTML() {
   const open = CUR.filter(e => !DONE.has(e.id)), chk = CUR.filter(e => DONE.has(e.id));
@@ -72,19 +78,23 @@ function listHTML() {
   return h;
 }
 function refresh() {
-  const l = document.getElementById('list'), s = document.getElementById('stat');
-  if (l) l.innerHTML = listHTML();
+  const l = document.getElementById('list'), s = document.getElementById('stat'), y = window.scrollY;
+  const open = l ? [...l.querySelectorAll('.item')].filter(x => !x.querySelector('.more').hidden).map(x => x.dataset.id) : [];
+  if (l) { l.innerHTML = listHTML(); open.forEach(id => { const m = l.querySelector(`.item[data-id="${CSS.escape(id)}"] .more`); if (m) m.hidden = false; }); window.scrollTo(0, y); }
+  const nd = document.getElementById('nextday');
+  if (nd) { const n = leftOf(CUR) === 0 && INDEX.days.find(x => x.date !== CURD && CACHE[x.date] && leftOf(CACHE[x.date].emails) > 0); nd.innerHTML = n ? `<a class="next" href="#d-${n.date}">Next day with unchecked mail &rarr;</a>` : ''; }
   if (s) s.textContent = `${CUR.length} emails | ${CUR.filter(e => e.importance === 'Important').length} important | ${leftOf(CUR)} left to check`;
   if (LATEST) document.title = (leftOf(CUR) ? `(${leftOf(CUR)}) ` : '') + 'Daily Brief';
 }
 function dayView(d, b) {
   const D = INDEX.days, i = D.findIndex(x => x.date === d);
-  LATEST = i === 0; CUR = sortE(b.emails);
+  LATEST = i === 0; CURD = d; CUR = sortE(b.emails);
   const nav = [i < D.length - 1 ? `<a href="#d-${D[i + 1].date}">&larr; older</a>` : '', i > 0 ? `<a href="#d-${D[i - 1].date}">newer &rarr;</a>` : ''].filter(Boolean).join(' | ');
   const fails = (b.failed_items || []).map(f => `<div class="row"><a href="${gmail(f.id)}" target="_blank" rel="noopener">${esc(f.subject)}</a></div>`).join('');
   return `<div class="head"><b>Mail received on ${fmtDate(d)}</b> <span class="meta">${nav}</span><br><span id="stat"></span></div>
     ${b.partial ? '<div class="warn">Incomplete: only part of this day was processed.</div>' : ''}
     <div id="list"></div>
+    <div id="nextday"></div>
     ${fails ? `<div class="sec">Could not be summarised (${b.failed_items.length}). Open these in Gmail:</div>${fails}` : ''}
     ${CUR.length ? '' : '<p class="empty">No emails received on this day.</p>'}`;
 }
@@ -92,7 +102,7 @@ function banner() {
   const ist = new Date(Date.now() + 19800000);
   const expected = new Date(ist.getTime() - (ist.getUTCHours() < 8 ? 2 : 1) * 86400000).toISOString().slice(0, 10);
   const latest = INDEX.days.length ? INDEX.days[0].date : null;
-  return latest && latest >= expected ? '' : `<div class="warn">${latest ? `Latest brief is for ${esc(latest)}; ${esc(expected)} was expected.` : 'No briefs yet.'} The daily job may have failed. Check the Actions tab on GitHub.</div>`;
+  return latest && latest >= expected ? '' : `<div class="warn">${latest ? `Latest brief is for ${esc(latest)}; ${esc(expected)} was expected.` : 'No briefs yet.'} The daily job may have failed. <a href="https://github.com/Sadique010/daily-brief/actions" target="_blank" rel="noopener">Open GitHub Actions</a></div>`;
 }
 async function route() {
   PROMO = CHK = LATEST = false;
@@ -119,11 +129,22 @@ document.addEventListener('click', ev => {
   if (t.closest('#lock')) { ev.preventDefault(); forgetKey().catch(() => {}).then(() => location.reload()); }
   else if (t.closest('[data-promo]')) { ev.preventDefault(); PROMO = !PROMO; refresh(); }
   else if (t.closest('[data-chk]')) { ev.preventDefault(); CHK = !CHK; refresh(); }
-  else if (t.closest('[data-allpromo]')) {
+  else if (t.closest('[data-markall]')) {
+    ev.preventDefault();
+    const L = CUR.filter(e => !DONE.has(e.id));
+    if (L.length) { L.forEach(e => DONE.add(e.id)); persist(); refresh(); toast(`${L.length} email(s) checked`, () => { L.forEach(e => DONE.delete(e.id)); persist(); refresh(); }); }
+  } else if (t.closest('[data-allpromo]')) {
     ev.preventDefault();
     const L = CUR.filter(e => e.importance === 'Promotional' && !DONE.has(e.id));
     if (L.length) { L.forEach(e => DONE.add(e.id)); persist(); refresh(); toast(`${L.length} promotional email(s) checked`, () => { L.forEach(e => DONE.delete(e.id)); persist(); refresh(); }); }
   } else if (it && t.closest('[data-check]')) { ev.preventDefault(); toggle(it.dataset.id); }
+  else if (it && t.closest('[data-mute]')) {
+    ev.preventDefault();
+    const e = CUR.find(x => x.id === it.dataset.id); if (!e || !e.sender_email) return;
+    const em = e.sender_email, was = MUTED.has(em), flip = () => { MUTED.has(em) ? MUTED.delete(em) : MUTED.add(em); saveMuted(); Object.values(CACHE).forEach(muteDay); CUR = sortE(CUR); refresh(); };
+    flip(); toast(was ? `Unmuted ${e.sender_name}` : `Muted ${e.sender_name}. Their mail now goes to promotional.`, flip);
+  }
+  else if (it && t.closest('.meta a[target=_blank]')) { const id = it.dataset.id; setTimeout(() => markDone(id), 250); }
   else if (it && t.closest('[data-more]')) { ev.preventDefault(); const m = it.querySelector('.more'); m.hidden = !m.hidden; }
 });
 document.addEventListener('keydown', ev => {
@@ -144,14 +165,42 @@ document.addEventListener('keydown', ev => {
     toast(was ? 'Unchecked' : 'Checked', () => toggle(id));
     const s = document.querySelector('#list .item.sel'); if (s) s.scrollIntoView({block: 'nearest', behavior: 'smooth'});
   }
-  else if (k === 'o' && cur >= 0) window.open(gmail(SELID), '_blank', 'noopener');
+  else if (k === 'o' && cur >= 0) { const id = SELID; window.open(gmail(id), '_blank', 'noopener'); markDone(id); }
   else if (k === 'e' && cur >= 0) { const m = items[cur].querySelector('.more'); m.hidden = !m.hidden; }
   else if (k === '[' || k === ']') { const a = [...document.querySelectorAll('.head a')].find(x => x.textContent.includes(k === '[' ? 'older' : 'newer')); if (a) a.click(); }
   else return;
   ev.preventDefault();
 });
+let TX = null;
+document.addEventListener('touchstart', ev => {
+  const it = ev.target.closest('.item');
+  TX = it && ev.touches.length === 1 ? {it, x: ev.touches[0].clientX, y: ev.touches[0].clientY, dx: 0, go: false} : null;
+}, {passive: true});
+document.addEventListener('touchmove', ev => {
+  if (!TX) return;
+  const dx = ev.touches[0].clientX - TX.x, dy = ev.touches[0].clientY - TX.y;
+  if (!TX.go && Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { TX = null; return; }
+  if (dx > 12) TX.go = true;
+  if (TX.go) { TX.dx = Math.max(0, Math.min(dx, 140)); TX.it.style.transition = 'none'; TX.it.style.transform = `translateX(${TX.dx}px)`; TX.it.classList.toggle('arm', TX.dx > 90); }
+}, {passive: true});
+const endSwipe = act => {
+  if (!TX) return;
+  const {it, dx} = TX; TX = null; it.style.transition = ''; it.style.transform = ''; it.classList.remove('arm');
+  if (act && dx > 90) { const id = it.dataset.id, was = DONE.has(id); toggle(id); toast(was ? 'Unchecked' : 'Checked', () => toggle(id)); }
+};
+document.addEventListener('touchend', () => endSwipe(true), {passive: true});
+document.addEventListener('touchcancel', () => endSwipe(false), {passive: true});
+async function reload() {
+  if (!KEY || Date.now() - LASTCHK < 60000) return;
+  LASTCHK = Date.now();
+  try {
+    const idx = await dec('index.enc');
+    if (JSON.stringify(idx) !== JSON.stringify(INDEX)) { INDEX = idx; Object.keys(CACHE).forEach(k => delete CACHE[k]); await route(); loadAll(); }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) reload(); });
 window.addEventListener('hashchange', () => { if (KEY) route(); });
-function unlock() { document.getElementById('gate').hidden = true; document.getElementById('nav').hidden = false; route(); if (INDEX.days[1]) getDay(INDEX.days[1].date).catch(() => {}); }
+function unlock() { document.getElementById('gate').hidden = true; document.getElementById('nav').hidden = false; route(); loadAll(); }
 document.getElementById('gate').addEventListener('submit', async ev => {
   ev.preventDefault();
   const msg = document.getElementById('msg'), input = document.getElementById('pass');

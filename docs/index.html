@@ -2,12 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Daily Brief</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#F3F3F1">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23191919'/%3E%3Ctext x='16' y='23' font-size='19' font-family='Arial,sans-serif' font-weight='bold' text-anchor='middle' fill='%23FFB59C'%3ED%3C/text%3E%3C/svg%3E">
-<script>try{var d=document.documentElement;d.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');d.dataset.density=localStorage.getItem('density')||'comfortable'}catch(e){}</script>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<script>try{var d=document.documentElement,q=matchMedia('(prefers-color-scheme:dark)'),t=function(){d.dataset.theme=q.matches?'dark':'light'};t();q.addEventListener('change',t)}catch(e){}</script>
 <link rel="preload" href="fonts/outfit-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -20,11 +22,7 @@
       <a href="#past"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Past briefs</a>
       <a href="#" id="lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Lock</a>
     </nav>
-    <div class="side-bottom">
-      <button id="density" type="button" class="ghost" aria-label="Toggle compact view"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Compact view</span></button>
-      <button id="theme" type="button" class="ghost" aria-label="Toggle dark mode"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span>Dark mode</span></button>
-      <a class="side-foot" href="privacy.html">Privacy</a>
-    </div>
+    <div class="side-bottom"><a class="side-foot" href="privacy.html">Privacy</a></div>
   </aside>
   <div id="content">
     <form id="gate" class="head">
@@ -34,7 +32,7 @@
         <input id="pass" type="password" autocomplete="current-password" placeholder="Passphrase" autofocus>
         <button type="submit">Unlock</button>
       </div>
-      <label><input type="checkbox" id="remember"> Remember on this device (anyone using this browser profile can then open your briefs)</label>
+      <label><input type="checkbox" id="remember" checked> Remember on this device (anyone using this browser profile can then open your briefs)</label>
       <div id="msg" class="meta"></div>
     </form>
     <div id="main"></div>
@@ -42,22 +40,18 @@
 </div>
 <script src="app.js"></script>
 <script>
-(()=>{const m=document.getElementById('main'),d=document.documentElement;let last='';
+(()=>{const m=document.getElementById('main');let last='';
 const act=()=>{const h=location.hash||'#today';document.querySelectorAll('#nav a:not(#lock)').forEach(a=>a.classList.toggle('on',a.getAttribute('href')===h||(h.startsWith('#d-')&&a.getAttribute('href')==='#today')))};
-const F=[['all','All'],['action','Needs action'],['important','Important']];
 const kp=()=>{const s=document.getElementById('stat');if(!s){last='';return}
 const t=s.textContent,n=t.match(/\d+/g)||[];if(n.length<3||(t===last&&s.parentNode.querySelector('.kpis')))return;last=t;
 const [a,b,c]=n.map(Number),pct=a?Math.round((a-c)/a*100):100;
 let k=s.parentNode.querySelector('.kpis');if(!k){k=document.createElement('div');k.className='kpis';s.after(k);
-const ch=document.createElement('div');ch.className='chips';ch.innerHTML=F.map(([v,l])=>`<button type="button" class="chip${(m.dataset.f||'all')===v?' on':''}" data-f="${v}">${l}</button>`).join('');k.after(ch)}
+const ch=document.createElement('div');ch.className='chips';ch.innerHTML=`<button type="button" class="chip${m.dataset.f==='action'?' on':''}" data-f="action">Needs action</button><button type="button" class="mark" data-markall>Check all</button>`;k.after(ch)}
 k.innerHTML=`<div class="sum2"><span><b>${c}</b> left to check</span><span>${a} emails · ${b} important</span></div><i style="--p:${pct}%"></i>`};
 new MutationObserver(kp).observe(m,{childList:true,subtree:true,characterData:true});
-m.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;m.dataset.f=b.dataset.f;m.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b))});
-const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-document.getElementById('theme').onclick=()=>{d.dataset.theme=d.dataset.theme==='dark'?'light':'dark';save('theme',d.dataset.theme)};
-const dl=()=>document.querySelector('#density span').textContent=d.dataset.density==='compact'?'Comfortable view':'Compact view';
-document.getElementById('density').onclick=()=>{d.dataset.density=d.dataset.density==='compact'?'comfortable':'compact';save('density',d.dataset.density);dl()};
-dl();addEventListener('hashchange',act);act();})();
+m.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;m.dataset.f=m.dataset.f===b.dataset.f?'all':b.dataset.f;b.classList.toggle('on',m.dataset.f==='action')});
+addEventListener('hashchange',act);act();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});})();
 </script>
 </body>
 </html>
