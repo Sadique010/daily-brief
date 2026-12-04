@@ -122,3 +122,20 @@ button:hover{filter:brightness(1.05);transform:translateY(-1px)}button:active{tr
 #main .head b{font-size:20px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* glass layer */
+:root{--gc:rgba(255,255,255,.55);--gb:rgba(255,255,255,.8);--hl:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.3);--gsh:0 8px 32px rgba(120,100,90,.12);--blur:blur(18px) saturate(170%)}
+[data-theme=dark]{--gc:rgba(46,45,43,.45);--gb:rgba(255,255,255,.09);--hl:inset 0 1px 0 rgba(255,255,255,.1);--gsh:0 8px 32px rgba(0,0,0,.35)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(520px 420px at 12% 18%,rgba(244,151,123,.38),transparent 70%),radial-gradient(620px 520px at 88% 10%,rgba(160,150,255,.28),transparent 70%),radial-gradient(640px 520px at 72% 92%,rgba(255,196,160,.34),transparent 70%),radial-gradient(500px 400px at 20% 90%,rgba(130,200,230,.2),transparent 70%)}
+[data-theme=dark] body::before{opacity:.45}
+#bar,#content,#gate{background:var(--gc);border-color:var(--gb);box-shadow:var(--hl),var(--gsh);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+#content{background:rgba(255,255,255,.28)}
+[data-theme=dark] #content{background:rgba(30,30,29,.3)}
+.item,.kpi,.row,.warn,.empty{background:var(--gc);border-color:var(--gb);box-shadow:var(--hl),var(--gsh);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.item.done{box-shadow:var(--hl)}
+.chip,.sec a,.head>.meta a,.more{background:var(--gc);border-color:var(--gb);box-shadow:var(--hl);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.chip.on{background:var(--ink);border-color:var(--ink)}
+.pill{background:rgba(120,110,100,.12)}
+input[type=password]{background:var(--gc);border-color:var(--gb);box-shadow:var(--hl)}
+#nav a.on,button:not(.chip):not(.ghost){box-shadow:var(--hl),0 8px 20px rgba(236,127,97,.3)}
+#nav a.on{box-shadow:var(--hl),0 8px 20px rgba(0,0,0,.2)}
+.item:hover,.row:hover{box-shadow:var(--hl),0 12px 36px rgba(236,127,97,.18)}
