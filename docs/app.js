@@ -52,17 +52,20 @@ const getDay = async d => CACHE[d] || (CACHE[d] = muteDay(await dec(d + '.enc'))
 const loadAll = () => Promise.all(INDEX.days.map(d => getDay(d.date).catch(() => {}))).then(refresh);
 function markDone(id) { if (DONE.has(id)) return; DONE.add(id); persist(); refresh(); toast('Checked', () => toggle(id)); }
 
+const hue = x => { let h = 0; for (const c of String(x ?? '')) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 function entry(e, i) {
   const done = DONE.has(e.id), promo = e.importance === 'Promotional';
   const todo = [e.action && 'Action: ' + e.action, e.deadline && 'Deadline: ' + e.deadline, e.reply_required && 'Reply needed'].filter(Boolean);
-  return `<div class="item${done ? ' done' : ''}${promo ? ' promo' : ''}${e.id === SELID ? ' sel' : ''}" data-id="${esc(e.id)}" data-imp="${esc(e.importance)}"><span class="num">${i}.</span>
+  const tags = [e.action && 'Action', e.deadline && 'Deadline', e.reply_required && 'Reply'].filter(Boolean).join(' · ');
+  const ini = (String(e.sender_name || '?').match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase();
+  return `<div class="item${done ? ' done' : ''}${promo ? ' promo' : ''}${e.id === SELID ? ' sel' : ''}" data-id="${esc(e.id)}" data-imp="${esc(e.importance)}" style="--ch:${hue(e.category)}"><span class="num">${i}.</span>
     <input type="checkbox" class="chk" data-check ${done ? 'checked' : ''} aria-label="checked">
-    <div class="body"><div class="from">${e.importance === 'Important' ? '<span class="imp">Important</span>' : ''}<b>${esc(e.sender_name)}</b><span class="time">${e.received.slice(11, 16)}</span><span class="pill">${esc(e.category)}</span></div>
+    <span class="av" style="--h:${hue(e.sender_email || e.sender_name)}" aria-hidden="true">${esc(ini)}</span>
+    <div class="body"><div class="from">${e.importance === 'Important' ? '<span class="imp">Important</span>' : ''}<b>${esc(e.sender_name)}</b><span class="time">${e.received.slice(11, 16)}</span>${tags ? `<span class="act">${esc(tags)}</span>` : ''}</div>
     <a class="t" href="#" data-more>${esc(e.subject)}</a>
     <div class="sum">${esc(e.summary)}</div>
-    ${todo.length ? `<div class="act">${esc(todo.join(' | '))}</div>` : ''}
     <div class="meta"><a class="gm" href="${gmail(e.id)}" target="_blank" rel="noopener" title="Open in Gmail" aria-label="Open in Gmail"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4caf50" d="M45 16.2l-5 2.75-5 4.75V40h7a3 3 0 0 0 3-3V16.2z"/><path fill="#1e88e5" d="M3 16.2l3.614 1.71L13 23.7V40H6a3 3 0 0 1-3-3V16.2z"/><path fill="#e53935" d="M35 11.2L24 19.45 13 11.2 12 17l1 6.7 11 8.25 11-8.25 1-6.7z"/><path fill="#c62828" d="M3 12.298V16.2l10 7.5V11.2L9.876 8.859A4.298 4.298 0 0 0 3 12.298z"/><path fill="#fbc02d" d="M45 12.298V16.2l-10 7.5V11.2l3.124-2.341A4.298 4.298 0 0 1 45 12.298z"/></svg></a><a href="#" data-more>more</a></div>
-    <div class="more" hidden>${promo ? esc(e.summary) + '<br>' : ''}<b>From:</b> ${esc(e.sender_name)} &lt;${esc(e.sender_email)}&gt;<br><b>Key points:</b> ${esc(e.details || 'None')}<br><a href="#" data-mute>${MUTED.has(e.sender_email) ? 'Unmute sender' : 'Mute sender'}</a></div></div></div>`;
+    <div class="more" hidden>${promo ? esc(e.summary) + '<br>' : ''}<b>From:</b> ${esc(e.sender_name)} &lt;${esc(e.sender_email)}&gt;<br><b>Category:</b> ${esc(e.category)}${todo.length ? `<br><b>To do:</b> ${esc(todo.join(' | '))}` : ''}<br><b>Key points:</b> ${esc(e.details || 'None')}<br><a href="#" data-mute>${MUTED.has(e.sender_email) ? 'Unmute sender' : 'Mute sender'}</a></div></div></div>`;
 }
 function listHTML() {
   const q = Q.trim().toLowerCase(), src = q ? CUR.filter(e => [e.sender_name, e.subject, e.summary, e.category].join(' ').toLowerCase().includes(q)) : CUR;
@@ -74,7 +77,7 @@ function listHTML() {
     if (L.length) h += `<div class="sec">${lvl} (${L.length})</div>` + L.map(e => entry(e, ++n)).join('');
   }
   if (q && !src.length) h += '<p class="empty">No matches.</p>';
-  else if (!core.length && CUR.length) h += '<p class="empty">All caught up. Nothing left to check.</p>';
+  else if (!core.length && CUR.length) h += '<div class="empty ok"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><path d="m15 25 6 6 12-13"/></svg><b>All caught up</b><span>Nothing left to check.</span></div>';
   if (promo.length) h += `<div class="sec">Promotional and newsletters (${promo.length}) <a href="#" data-promo>${PROMO ? 'hide' : 'show'}</a> <a href="#" data-allpromo>check all</a></div>` + (PROMO || q ? promo.map(e => entry(e, ++n)).join('') : '');
   if (chk.length) h += `<div class="sec">Checked (${chk.length}) <a href="#" data-chk>${CHK ? 'hide' : 'show'}</a></div>` + (CHK ? chk.map((e, i) => entry(e, i + 1)).join('') : '');
   return h;
@@ -93,7 +96,8 @@ function dayView(d, b) {
   LATEST = i === 0; CURD = d; CUR = sortE(b.emails);
   const nav = [i < D.length - 1 ? `<a href="#d-${D[i + 1].date}">&larr; older</a>` : '', i > 0 ? `<a href="#d-${D[i - 1].date}">newer &rarr;</a>` : ''].filter(Boolean).join(' | ');
   const fails = (b.failed_items || []).map(f => `<div class="row"><a href="${gmail(f.id)}" target="_blank" rel="noopener">${esc(f.subject)}</a></div>`).join('');
-  return `<div class="head"><b>Mail received on ${fmtDate(d)}</b> <span class="meta">${nav}</span><br><span id="stat"></span></div>
+  const hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+  return `<div class="head">${LATEST ? `<div class="hi">${greet}, Sadique</div>` : ''}<b>Mail received on ${fmtDate(d)}</b> <span class="meta">${nav}</span><br><span id="stat"></span></div>
     ${b.partial ? '<div class="warn">Incomplete: only part of this day was processed.</div>' : ''}
     <div id="list"></div>
     <div id="nextday"></div>

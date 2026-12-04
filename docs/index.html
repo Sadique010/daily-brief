@@ -40,7 +40,7 @@
 </div>
 <script src="app.js"></script>
 <script>
-(()=>{const m=document.getElementById('main');let last='';
+(()=>{const m=document.getElementById('main');let last='';const cu=(el,a,z)=>{if(a===z||matchMedia('(prefers-reduced-motion:reduce)').matches){el.textContent=z;return}const t0=performance.now(),f=t=>{const p=Math.min(1,(t-t0)/450);el.textContent=Math.round(a+(z-a)*p);if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)};
 const act=()=>{const h=location.hash||'#today';document.querySelectorAll('#nav a:not(#lock)').forEach(a=>a.classList.toggle('on',a.getAttribute('href')===h||(h.startsWith('#d-')&&a.getAttribute('href')==='#today')))};
 const kp=()=>{const s=document.getElementById('stat');if(!s){last='';return}
 const t=s.textContent,n=t.match(/\d+/g)||[];if(n.length<3||(t===last&&s.parentNode.querySelector('.kpis')))return;last=t;
@@ -48,7 +48,9 @@ const [a,b,c]=n.map(Number),pct=a?Math.round((a-c)/a*100):100;
 let k=s.parentNode.querySelector('.kpis');if(!k){k=document.createElement('div');k.className='kpis';s.after(k);
 const ch=document.createElement('div');ch.className='chips';ch.innerHTML=`<input type="search" id="q" placeholder="Search  ( / )" autocomplete="off" aria-label="Search emails"><button type="button" class="chip${m.dataset.f==='action'?' on':''}" data-f="action">Needs action</button><button type="button" class="mark" data-markall>Check all</button>`;k.after(ch);const q=ch.querySelector('#q');q.value=Q;q.oninput=e=>{Q=e.target.value;refresh()};q.onkeydown=e=>{if(e.key==='Escape'){q.value=Q='';refresh();q.blur()}};
 try{if(matchMedia('(pointer:coarse)').matches&&!localStorage.getItem('hint')){localStorage.setItem('hint','1');toast('Tip: swipe a card right to check it, pull down to refresh')}}catch(e){}}
-k.innerHTML=`<div class="sum2"><span><b>${c}</b> left to check</span><span>${a} emails · ${b} important</span></div><i style="--p:${pct}%"></i>`};
+if(!k.firstChild)k.innerHTML='<div class="sum2"><span><b>0</b> left to check</span><span></span></div><i style="--p:0%"></i>';
+const bb=k.querySelector('b');cu(bb,+bb.textContent||0,c);k.querySelector('.sum2 span:last-child').textContent=pct+'% done';
+const bar=k.querySelector('i');requestAnimationFrame(()=>requestAnimationFrame(()=>bar.style.setProperty('--p',pct+'%')))};
 new MutationObserver(kp).observe(m,{childList:true,subtree:true,characterData:true});
 m.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;m.dataset.f=m.dataset.f===b.dataset.f?'all':b.dataset.f;b.classList.toggle('on',m.dataset.f==='action')});
 let ly=scrollY;addEventListener('scroll',()=>{const y=scrollY,hd=document.querySelector('#main .head');if(hd)hd.classList.toggle('away',y>ly&&y>140);ly=y},{passive:true});
