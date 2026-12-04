@@ -1,4 +1,4 @@
-let KEY = null, INDEX = null, CUR = [], PROMO = false, CHK = false, LATEST = false, SELID = null, TOAST_T, CURD = null, LASTCHK = 0;
+let KEY = null, INDEX = null, CUR = [], PROMO = false, CHK = false, LATEST = false, SELID = null, TOAST_T, CURD = null, LASTCHK = 0, Q = '';
 const CACHE = {}, ORDER = {Important: 0, Normal: 1, Promotional: 2};
 const main = document.getElementById('main');
 let DONE = new Set();
@@ -65,15 +65,17 @@ function entry(e, i) {
     <div class="more" hidden>${promo ? esc(e.summary) + '<br>' : ''}<b>From:</b> ${esc(e.sender_name)} &lt;${esc(e.sender_email)}&gt;<br><b>Key points:</b> ${esc(e.details || 'None')}<br><a href="#" data-mute>${MUTED.has(e.sender_email) ? 'Unmute sender' : 'Mute sender'}</a></div></div></div>`;
 }
 function listHTML() {
-  const open = CUR.filter(e => !DONE.has(e.id)), chk = CUR.filter(e => DONE.has(e.id));
+  const q = Q.trim().toLowerCase(), src = q ? CUR.filter(e => [e.sender_name, e.subject, e.summary, e.category].join(' ').toLowerCase().includes(q)) : CUR;
+  const open = src.filter(e => !DONE.has(e.id)), chk = src.filter(e => DONE.has(e.id));
   const core = open.filter(e => e.importance !== 'Promotional'), promo = open.filter(e => e.importance === 'Promotional');
   let n = 0, h = '';
   for (const lvl of ['Important', 'Normal']) {
     const L = core.filter(e => e.importance === lvl);
     if (L.length) h += `<div class="sec">${lvl} (${L.length})</div>` + L.map(e => entry(e, ++n)).join('');
   }
-  if (!core.length && CUR.length) h += '<p class="empty">All caught up. Nothing left to check.</p>';
-  if (promo.length) h += `<div class="sec">Promotional and newsletters (${promo.length}) <a href="#" data-promo>${PROMO ? 'hide' : 'show'}</a> <a href="#" data-allpromo>check all</a></div>` + (PROMO ? promo.map(e => entry(e, ++n)).join('') : '');
+  if (q && !src.length) h += '<p class="empty">No matches.</p>';
+  else if (!core.length && CUR.length) h += '<p class="empty">All caught up. Nothing left to check.</p>';
+  if (promo.length) h += `<div class="sec">Promotional and newsletters (${promo.length}) <a href="#" data-promo>${PROMO ? 'hide' : 'show'}</a> <a href="#" data-allpromo>check all</a></div>` + (PROMO || q ? promo.map(e => entry(e, ++n)).join('') : '');
   if (chk.length) h += `<div class="sec">Checked (${chk.length}) <a href="#" data-chk>${CHK ? 'hide' : 'show'}</a></div>` + (CHK ? chk.map((e, i) => entry(e, i + 1)).join('') : '');
   return h;
 }
@@ -105,7 +107,7 @@ function banner() {
   return latest && latest >= expected ? '' : `<div class="warn">${latest ? `Latest brief is for ${esc(latest)}; ${esc(expected)} was expected.` : 'No briefs yet.'} The daily job may have failed. <a href="https://github.com/Sadique010/daily-brief/actions" target="_blank" rel="noopener">Open GitHub Actions</a></div>`;
 }
 async function route() {
-  PROMO = CHK = LATEST = false;
+  PROMO = CHK = LATEST = false; Q = '';
   const h = location.hash.slice(1) || 'today', days = INDEX.days;
   let html = '';
   try {
@@ -118,11 +120,15 @@ async function route() {
       }).join('');
     } else html = '<p class="empty">Page not found.</p>';
   } catch (err) { html = '<p class="empty">Could not load this page.</p>'; }
-  main.innerHTML = banner() + html;
+  main.innerHTML = banner() + html; main.classList.add('fresh'); setTimeout(() => main.classList.remove('fresh'), 700);
   refresh();
   window.scrollTo(0, 0);
 }
-function toggle(id) { DONE.has(id) ? DONE.delete(id) : DONE.add(id); persist(); refresh(); }
+function toggle(id) {
+  const el = document.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
+  const go = () => { DONE.has(id) ? DONE.delete(id) : DONE.add(id); persist(); refresh(); if (navigator.vibrate) navigator.vibrate(8); };
+  if (el && !DONE.has(id) && !CHK && !matchMedia('(prefers-reduced-motion:reduce)').matches) { el.classList.add('leaving'); setTimeout(go, 190); } else go();
+}
 
 document.addEventListener('click', ev => {
   const t = ev.target, it = t.closest('.item');
@@ -137,7 +143,7 @@ document.addEventListener('click', ev => {
     ev.preventDefault();
     const L = CUR.filter(e => e.importance === 'Promotional' && !DONE.has(e.id));
     if (L.length) { L.forEach(e => DONE.add(e.id)); persist(); refresh(); toast(`${L.length} promotional email(s) checked`, () => { L.forEach(e => DONE.delete(e.id)); persist(); refresh(); }); }
-  } else if (it && t.closest('[data-check]')) { ev.preventDefault(); toggle(it.dataset.id); }
+  } else if (it && t.closest('[data-check]')) { ev.preventDefault(); const id = it.dataset.id, was = DONE.has(id); toggle(id); toast(was ? 'Unchecked' : 'Checked', () => toggle(id)); }
   else if (it && t.closest('[data-mute]')) {
     ev.preventDefault();
     const e = CUR.find(x => x.id === it.dataset.id); if (!e || !e.sender_email) return;
@@ -146,6 +152,7 @@ document.addEventListener('click', ev => {
   }
   else if (it && t.closest('.meta a[target=_blank]')) { const id = it.dataset.id; setTimeout(() => markDone(id), 250); }
   else if (it && t.closest('[data-more]')) { ev.preventDefault(); const m = it.querySelector('.more'); m.hidden = !m.hidden; }
+  else if (it && !t.closest('a,button,input,.more') && !String(getSelection())) { const m = it.querySelector('.more'); m.hidden = !m.hidden; }
 });
 document.addEventListener('keydown', ev => {
   const t = ev.target;
@@ -168,6 +175,8 @@ document.addEventListener('keydown', ev => {
   else if (k === 'o' && cur >= 0) { const id = SELID; window.open(gmail(id), '_blank', 'noopener'); markDone(id); }
   else if (k === 'e' && cur >= 0) { const m = items[cur].querySelector('.more'); m.hidden = !m.hidden; }
   else if (k === '[' || k === ']') { const a = [...document.querySelectorAll('.head a')].find(x => x.textContent.includes(k === '[' ? 'older' : 'newer')); if (a) a.click(); }
+  else if (k === 'r') reload(true);
+  else if (k === '/') { const q = document.getElementById('q'); if (q) q.focus(); }
   else return;
   ev.preventDefault();
 });
@@ -190,14 +199,21 @@ const endSwipe = act => {
 };
 document.addEventListener('touchend', () => endSwipe(true), {passive: true});
 document.addEventListener('touchcancel', () => endSwipe(false), {passive: true});
-async function reload() {
-  if (!KEY || Date.now() - LASTCHK < 60000) return;
+async function reload(force) {
+  if (!KEY || (!force && Date.now() - LASTCHK < 60000)) return;
   LASTCHK = Date.now();
   try {
     const idx = await dec('index.enc');
-    if (JSON.stringify(idx) !== JSON.stringify(INDEX)) { INDEX = idx; Object.keys(CACHE).forEach(k => delete CACHE[k]); await route(); loadAll(); }
-  } catch (e) {}
+    if (force || JSON.stringify(idx) !== JSON.stringify(INDEX)) { INDEX = idx; Object.keys(CACHE).forEach(k => delete CACHE[k]); await route(); loadAll(); if (force) toast('Refreshed'); }
+  } catch (e) { if (force) toast('Could not refresh'); }
 }
+let PT = null;
+document.addEventListener('touchstart', ev => { PT = window.scrollY === 0 && ev.touches.length === 1 ? {x: ev.touches[0].clientX, y: ev.touches[0].clientY} : null; }, {passive: true});
+document.addEventListener('touchend', ev => {
+  if (!PT) return;
+  const t = ev.changedTouches[0], dy = t.clientY - PT.y, dx = t.clientX - PT.x; PT = null;
+  if (dy > 110 && Math.abs(dx) < 60 && window.scrollY === 0) reload(true);
+}, {passive: true});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) reload(); });
 window.addEventListener('hashchange', () => { if (KEY) route(); });
 function unlock() { document.getElementById('gate').hidden = true; document.getElementById('nav').hidden = false; route(); loadAll(); }

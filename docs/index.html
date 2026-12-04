@@ -46,10 +46,12 @@ const kp=()=>{const s=document.getElementById('stat');if(!s){last='';return}
 const t=s.textContent,n=t.match(/\d+/g)||[];if(n.length<3||(t===last&&s.parentNode.querySelector('.kpis')))return;last=t;
 const [a,b,c]=n.map(Number),pct=a?Math.round((a-c)/a*100):100;
 let k=s.parentNode.querySelector('.kpis');if(!k){k=document.createElement('div');k.className='kpis';s.after(k);
-const ch=document.createElement('div');ch.className='chips';ch.innerHTML=`<button type="button" class="chip${m.dataset.f==='action'?' on':''}" data-f="action">Needs action</button><button type="button" class="mark" data-markall>Check all</button>`;k.after(ch)}
+const ch=document.createElement('div');ch.className='chips';ch.innerHTML=`<input type="search" id="q" placeholder="Search  ( / )" autocomplete="off" aria-label="Search emails"><button type="button" class="chip${m.dataset.f==='action'?' on':''}" data-f="action">Needs action</button><button type="button" class="mark" data-markall>Check all</button>`;k.after(ch);const q=ch.querySelector('#q');q.value=Q;q.oninput=e=>{Q=e.target.value;refresh()};q.onkeydown=e=>{if(e.key==='Escape'){q.value=Q='';refresh();q.blur()}};
+try{if(matchMedia('(pointer:coarse)').matches&&!localStorage.getItem('hint')){localStorage.setItem('hint','1');toast('Tip: swipe a card right to check it, pull down to refresh')}}catch(e){}}
 k.innerHTML=`<div class="sum2"><span><b>${c}</b> left to check</span><span>${a} emails · ${b} important</span></div><i style="--p:${pct}%"></i>`};
 new MutationObserver(kp).observe(m,{childList:true,subtree:true,characterData:true});
 m.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;m.dataset.f=m.dataset.f===b.dataset.f?'all':b.dataset.f;b.classList.toggle('on',m.dataset.f==='action')});
+let ly=scrollY;addEventListener('scroll',()=>{const y=scrollY,hd=document.querySelector('#main .head');if(hd)hd.classList.toggle('away',y>ly&&y>140);ly=y},{passive:true});
 addEventListener('hashchange',act);act();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});})();
 </script>
