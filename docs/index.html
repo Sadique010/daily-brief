@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daily Brief</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#F7F7F5">
+<meta name="theme-color" content="#F3F3F1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23191919'/%3E%3Ctext x='16' y='23' font-size='19' font-family='Arial,sans-serif' font-weight='bold' text-anchor='middle' fill='%23FFB59C'%3ED%3C/text%3E%3C/svg%3E">
-<script>try{var t=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var d=document.documentElement;d.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');d.dataset.density=localStorage.getItem('density')||'comfortable'}catch(e){}</script>
 <link rel="preload" href="fonts/outfit-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -20,8 +20,12 @@
       <a href="#past"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Past briefs</a>
       <a href="#" id="lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Lock</a>
     </nav>
-    <a class="side-foot" href="privacy.html">Privacy</a>
-    <button id="theme" type="button" class="ghost" aria-label="Toggle dark mode"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span>Dark mode</span></button>
+    <div class="side-bottom">
+      <p class="keys"><kbd>j</kbd><kbd>k</kbd> move &nbsp;<kbd>x</kbd> check &nbsp;<kbd>o</kbd> open &nbsp;<kbd>e</kbd> expand &nbsp;<kbd>[</kbd><kbd>]</kbd> day</p>
+      <button id="density" type="button" class="ghost" aria-label="Toggle compact view"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Compact view</span></button>
+      <button id="theme" type="button" class="ghost" aria-label="Toggle dark mode"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span>Dark mode</span></button>
+      <a class="side-foot" href="privacy.html">Privacy</a>
+    </div>
   </aside>
   <div id="content">
     <form id="gate" class="head">
@@ -39,7 +43,7 @@
 </div>
 <script src="app.js"></script>
 <script>
-(()=>{const m=document.getElementById('main');let last='';
+(()=>{const m=document.getElementById('main'),d=document.documentElement;let last='';
 const act=()=>{const h=location.hash||'#today';document.querySelectorAll('#nav a:not(#lock)').forEach(a=>a.classList.toggle('on',a.getAttribute('href')===h||(h.startsWith('#d-')&&a.getAttribute('href')==='#today')))};
 const F=[['all','All'],['action','Needs action'],['important','Important']];
 const kp=()=>{const s=document.getElementById('stat');if(!s){last='';return}
@@ -47,11 +51,14 @@ const t=s.textContent,n=t.match(/\d+/g)||[];if(n.length<3||(t===last&&s.parentNo
 const [a,b,c]=n.map(Number),pct=a?Math.round((a-c)/a*100):100;
 let k=s.parentNode.querySelector('.kpis');if(!k){k=document.createElement('div');k.className='kpis';s.after(k);
 const ch=document.createElement('div');ch.className='chips';ch.innerHTML=F.map(([v,l])=>`<button type="button" class="chip${(m.dataset.f||'all')===v?' on':''}" data-f="${v}">${l}</button>`).join('');k.after(ch)}
-k.innerHTML=`<div class="kpi"><span>Emails</span><b>${a}</b></div><div class="kpi"><span>Important</span><b>${b}</b></div><div class="kpi"><span>Left to check</span><b>${c}</b><i style="--p:${pct}%"></i><small>${pct}% checked</small></div>`};
+k.innerHTML=`<div class="sum2"><span><b>${c}</b> left to check</span><span>${a} emails · ${b} important</span></div><i style="--p:${pct}%"></i>`};
 new MutationObserver(kp).observe(m,{childList:true,subtree:true,characterData:true});
 m.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;m.dataset.f=b.dataset.f;m.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b))});
-document.getElementById('theme').onclick=()=>{const d=document.documentElement,t=d.dataset.theme==='dark'?'light':'dark';d.dataset.theme=t;try{localStorage.setItem('theme',t)}catch(e){}};
-addEventListener('hashchange',act);act();})();
+const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+document.getElementById('theme').onclick=()=>{d.dataset.theme=d.dataset.theme==='dark'?'light':'dark';save('theme',d.dataset.theme)};
+const dl=()=>document.querySelector('#density span').textContent=d.dataset.density==='compact'?'Comfortable view':'Compact view';
+document.getElementById('density').onclick=()=>{d.dataset.density=d.dataset.density==='compact'?'comfortable':'compact';save('density',d.dataset.density);dl()};
+dl();addEventListener('hashchange',act);act();})();
 </script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-let KEY = null, INDEX = null, CUR = [], PROMO = false, CHK = false, LATEST = false;
+let KEY = null, INDEX = null, CUR = [], PROMO = false, CHK = false, LATEST = false, SELID = null, TOAST_T;
 const CACHE = {}, ORDER = {Important: 0, Normal: 1, Promotional: 2};
 const main = document.getElementById('main');
 let DONE = new Set();
@@ -11,6 +11,14 @@ const needs = e => !!(e.action || e.deadline || e.reply_required);
 const rank = e => ORDER[e.importance] * 2 + (needs(e) ? 0 : 1);
 const sortE = l => [...l].sort((a, b) => rank(a) - rank(b) || a.received.localeCompare(b.received));
 const leftOf = l => l.filter(e => !DONE.has(e.id) && e.importance !== 'Promotional').length;
+function toast(msg, undo) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+  t.innerHTML = `<span>${esc(msg)}</span>` + (undo ? '<button type="button">Undo</button>' : '');
+  t.classList.add('show'); clearTimeout(TOAST_T);
+  TOAST_T = setTimeout(() => t.classList.remove('show'), 6000);
+  if (undo) t.querySelector('button').onclick = () => { undo(); t.classList.remove('show'); };
+}
 const gmail = id => 'https://mail.google.com/mail/u/0/#all/' + encodeURIComponent(id);
 
 // remember on this device: stores the non-extractable derived key, never the passphrase
@@ -39,15 +47,16 @@ async function dec(file) {
 const getDay = async d => CACHE[d] || (CACHE[d] = await dec(d + '.enc'));
 
 function entry(e, i) {
-  const done = DONE.has(e.id);
+  const done = DONE.has(e.id), promo = e.importance === 'Promotional';
   const todo = [e.action && 'Action: ' + e.action, e.deadline && 'Deadline: ' + e.deadline, e.reply_required && 'Reply needed'].filter(Boolean);
-  return `<div class="item${done ? ' done' : ''}" data-id="${esc(e.id)}" data-imp="${esc(e.importance)}"><span class="num">${i}.</span>
+  return `<div class="item${done ? ' done' : ''}${promo ? ' promo' : ''}${e.id === SELID ? ' sel' : ''}" data-id="${esc(e.id)}" data-imp="${esc(e.importance)}"><span class="num">${i}.</span>
     <input type="checkbox" class="chk" data-check ${done ? 'checked' : ''} aria-label="checked">
-    <div class="body"><a class="t" href="#" data-more>${esc(e.subject)}</a>
-    <div class="meta">${e.importance === 'Important' ? '<span class="imp">Important</span>' : ''}<span>${esc(e.sender_name)}</span><span>${e.received.slice(11, 16)}</span><span class="pill">${esc(e.category)}</span><a href="${gmail(e.id)}" target="_blank" rel="noopener">open in Gmail</a><a href="#" data-more>more</a></div>
+    <div class="body"><div class="from">${e.importance === 'Important' ? '<span class="imp">Important</span>' : ''}<b>${esc(e.sender_name)}</b><span class="time">${e.received.slice(11, 16)}</span><span class="pill">${esc(e.category)}</span></div>
+    <a class="t" href="#" data-more>${esc(e.subject)}</a>
     <div class="sum">${esc(e.summary)}</div>
     ${todo.length ? `<div class="act">${esc(todo.join(' | '))}</div>` : ''}
-    <div class="more" hidden><b>From:</b> ${esc(e.sender_name)} &lt;${esc(e.sender_email)}&gt;<br><b>Key points:</b> ${esc(e.details || 'None')}</div></div></div>`;
+    <div class="meta"><a href="${gmail(e.id)}" target="_blank" rel="noopener">open in Gmail</a><a href="#" data-more>more</a></div>
+    <div class="more" hidden>${promo ? esc(e.summary) + '<br>' : ''}<b>From:</b> ${esc(e.sender_name)} &lt;${esc(e.sender_email)}&gt;<br><b>Key points:</b> ${esc(e.details || 'None')}</div></div></div>`;
 }
 function listHTML() {
   const open = CUR.filter(e => !DONE.has(e.id)), chk = CUR.filter(e => DONE.has(e.id));
@@ -94,8 +103,7 @@ async function route() {
     else if (h.startsWith('d-') && days.some(d => d.date === h.slice(2))) html = dayView(h.slice(2), await getDay(h.slice(2)));
     else if (h === 'past') {
       const bs = await Promise.all(days.map(d => getDay(d.date)));
-      html = '<div class="head"><b>Past briefs</b></div>' + days.map((d, i) => {
-        const left = leftOf(bs[i].emails);
+      html = '<div class="head"><b>Past briefs</b></div>' + days.map((d, i) => ({d, left: leftOf(bs[i].emails)})).sort((a, b) => (b.left > 0) - (a.left > 0)).map(({d, left}) => {
         return `<div class="row"><a href="#d-${d.date}">${fmtDate(d.date)}</a> <span class="meta">${d.emails} emails</span> ${left ? `<span class="left">${left} left to check</span>` : '<span class="meta">all checked</span>'}</div>`;
       }).join('');
     } else html = '<p class="empty">Page not found.</p>';
@@ -114,12 +122,36 @@ document.addEventListener('click', ev => {
   else if (t.closest('[data-allpromo]')) {
     ev.preventDefault();
     const L = CUR.filter(e => e.importance === 'Promotional' && !DONE.has(e.id));
-    if (L.length && confirm(`Mark ${L.length} promotional email(s) as checked?`)) { L.forEach(e => DONE.add(e.id)); persist(); refresh(); }
+    if (L.length) { L.forEach(e => DONE.add(e.id)); persist(); refresh(); toast(`${L.length} promotional email(s) checked`, () => { L.forEach(e => DONE.delete(e.id)); persist(); refresh(); }); }
   } else if (it && t.closest('[data-check]')) { ev.preventDefault(); toggle(it.dataset.id); }
   else if (it && t.closest('[data-more]')) { ev.preventDefault(); const m = it.querySelector('.more'); m.hidden = !m.hidden; }
 });
+document.addEventListener('keydown', ev => {
+  const t = ev.target;
+  if (!KEY || ev.metaKey || ev.ctrlKey || ev.altKey || (t.tagName === 'INPUT' && t.type !== 'checkbox') || t.isContentEditable) return;
+  const k = ev.key, items = [...document.querySelectorAll('#list .item')], cur = items.findIndex(x => x.dataset.id === SELID);
+  const pick = n => {
+    const el = items[Math.max(0, Math.min(items.length - 1, n))];
+    if (!el) return;
+    items.forEach(x => x.classList.toggle('sel', x === el)); SELID = el.dataset.id;
+    el.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  };
+  if (k === 'j') pick(cur + 1);
+  else if (k === 'k') pick(cur < 0 ? 0 : cur - 1);
+  else if (k === 'x' && cur >= 0) {
+    const id = SELID, was = DONE.has(id), nxt = items[cur + 1] || items[cur - 1];
+    SELID = nxt ? nxt.dataset.id : null; toggle(id);
+    toast(was ? 'Unchecked' : 'Checked', () => toggle(id));
+    const s = document.querySelector('#list .item.sel'); if (s) s.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  }
+  else if (k === 'o' && cur >= 0) window.open(gmail(SELID), '_blank', 'noopener');
+  else if (k === 'e' && cur >= 0) { const m = items[cur].querySelector('.more'); m.hidden = !m.hidden; }
+  else if (k === '[' || k === ']') { const a = [...document.querySelectorAll('.head a')].find(x => x.textContent.includes(k === '[' ? 'older' : 'newer')); if (a) a.click(); }
+  else return;
+  ev.preventDefault();
+});
 window.addEventListener('hashchange', () => { if (KEY) route(); });
-function unlock() { document.getElementById('gate').hidden = true; document.getElementById('nav').hidden = false; route(); }
+function unlock() { document.getElementById('gate').hidden = true; document.getElementById('nav').hidden = false; route(); if (INDEX.days[1]) getDay(INDEX.days[1].date).catch(() => {}); }
 document.getElementById('gate').addEventListener('submit', async ev => {
   ev.preventDefault();
   const msg = document.getElementById('msg'), input = document.getElementById('pass');
