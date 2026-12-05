@@ -203,3 +203,18 @@ button:hover{transform:translateY(-1px)}
 /* v10 */
 .item .meta{display:flex;align-items:center;gap:14px;margin-top:6px}
 .item.promo .meta{margin-top:4px}
+
+/* v11 */
+.title{display:flex;align-items:center;gap:12px}
+.nav{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--gb);border-radius:999px;background:var(--gc);box-shadow:var(--hl)}
+.nav a,.nav .off{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;color:var(--sub);text-decoration:none;transition:var(--ease)}
+.nav a:hover{background:var(--hover);color:var(--ink)}
+.nav a:active{transform:scale(.92)}
+.nav .off{opacity:.3}
+.nav svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* v12 */
+.row>a{display:flex;align-items:baseline;gap:10px;text-decoration:none!important}
+.row>a b{font-weight:500}
+.row>a:hover b{text-decoration:underline}
+.rd{font-size:13px;color:var(--mut)}

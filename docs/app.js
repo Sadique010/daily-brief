@@ -123,10 +123,11 @@ function badges() {
 function dayView(d, b) {
   const D = INDEX.days, i = D.findIndex(x => x.date === d);
   LATEST = i === 0; CURD = d; CUR = sortE(b.emails);
-  const nav = [i < D.length - 1 ? `<a href="#d-${D[i + 1].date}">&larr; older</a>` : '', i > 0 ? `<a href="#d-${D[i - 1].date}">newer &rarr;</a>` : ''].filter(Boolean).join(' | ');
+  const L = '<svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>', R = '<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>';
+  const nav = (i < D.length - 1 ? `<a data-nav="older" href="#d-${D[i + 1].date}" title="Older day ( [ )" aria-label="Older day">${L}</a>` : `<span class="off">${L}</span>`) + (i > 0 ? `<a data-nav="newer" href="#d-${D[i - 1].date}" title="Newer day ( ] )" aria-label="Newer day">${R}</a>` : `<span class="off">${R}</span>`);
   const fails = (b.failed_items || []).map(f => `<div class="row"><a href="${gmail(f.id)}" target="_blank" rel="noopener">${esc(f.subject)}</a></div>`).join('');
-  const hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
-  return `<div class="head">${LATEST ? `<div class="hi">${greet}, Sadique</div>` : ''}<b>${relDay(d)}</b><span class="dt">Mail received · ${fmtDate(d)}</span> <span class="meta">${nav}</span><br><span id="stat"></span></div>
+  const lab = relDay(d), sub = /\d/.test(lab) ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN', {weekday: 'long'}) : fmtDate(d);
+  return `<div class="head"><div class="title"><b>${lab}</b><span class="nav">${nav}</span></div><span class="dt">${sub}</span><span id="stat"></span></div>
     ${b.partial ? '<div class="warn">Incomplete: only part of this day was processed.</div>' : ''}
     <div id="list"></div>
     <div id="nextday"></div>
@@ -212,7 +213,7 @@ document.addEventListener('keydown', ev => {
   }
   else if (k === 'o' && cur >= 0) { const id = SELID; window.open(gmail(id), '_blank', 'noopener'); markDone(id); }
   else if (k === 'e' && cur >= 0) { const m = items[cur].querySelector('.more'); m.hidden = !m.hidden; }
-  else if (k === '[' || k === ']') { const a = [...document.querySelectorAll('.head a')].find(x => x.textContent.includes(k === '[' ? 'older' : 'newer')); if (a) a.click(); }
+  else if (k === '[' || k === ']') { const a = document.querySelector(`.head a[data-nav=${k === '[' ? 'older' : 'newer'}]`); if (a) a.click(); }
   else if (k === 'r') reload(true);
   else if (k === '/') { const q = document.getElementById('q'); if (q) q.focus(); }
   else return;
