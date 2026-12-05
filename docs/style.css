@@ -112,7 +112,8 @@ button:hover{filter:brightness(1.06)}button:active{transform:scale(.98)}
 /* interactions */
 .item{cursor:pointer}
 .item:hover{transform:translateY(-1px);box-shadow:var(--hl),0 10px 28px rgba(120,100,90,.14)}
-button:not(.fresh .item,.fresh .row{animation:in .3s ease both}
+button:hover{transform:translateY(-1px)}
+.fresh .item,.fresh .row{animation:in .3s ease both}
 @keyframes in{from{opacity:0;transform:translateY(8px)}}
 /* toast */
 /* responsive */
@@ -146,7 +147,8 @@ button:not(.fresh .item,.fresh .row{animation:in .3s ease both}
 #main .head{display:grid;grid-template-columns:1fr auto;column-gap:16px;align-items:center}
 #main .head>*{grid-column:1}
 #main .head>.kpis{grid-column:2;grid-row:1/span 4;margin:0}
-#main .head>#main .head.stuck{box-shadow:var(--hl),0 12px 32px rgba(120,100,90,.18)}
+#main .head>.chips{grid-column:1/-1}
+#main .head.stuck{box-shadow:var(--hl),0 12px 32px rgba(120,100,90,.18)}
 .dt{display:block;font-size:12.5px;color:var(--mut)}
 .ring{--p:0;position:relative;width:62px;height:62px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:conic-gradient(var(--pe) calc(var(--p)*1%),var(--track) 0);transition:--p .7s ease}
 .ring::before{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--card)}
@@ -190,7 +192,7 @@ button:not(.fresh .item,.fresh .row{animation:in .3s ease both}
 .bd{position:absolute;top:2px;right:4px;min-width:16px;padding:0 4px;margin:0;font-size:10px;line-height:16px}
 }
 @media(max-width:560px){.ring{width:50px;height:50px}.ring::before{inset:4px}#main .head .ring b{font-size:15px}.ring small{display:none}}
-@media print{#bar,
+@media print{#bar,.chips,#toasts,#gate,#nextday,.gm,.mark{display:none!important}body::before{display:none}#wrap{display:block;padding:0}#content,.item,.row,#main .head{background:#fff!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-color:#ddd}#main .head{position:static}}
 /* v9 */
 .imp{padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:500;background:var(--pe-soft);color:var(--pe-ink)}
 .from b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
