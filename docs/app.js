@@ -151,7 +151,7 @@ async function route() {
       const bs = await Promise.all(days.map(d => getDay(d.date)));
       html = '<div class="head"><b>Past briefs</b></div>' + days.map((d, i) => ({d, left: leftOf(bs[i].emails)})).sort((a, b) => (b.left > 0) - (a.left > 0)).map(({d, left}) => {
         const tot = bs[days.indexOf(d)].emails.filter(e => e.importance !== 'Promotional').length, pct = tot ? Math.round((tot - left) / tot * 100) : 100;
-        return `<div class="row"><a href="#d-${d.date}">${relDay(d.date)}</a><span class="meta">${d.emails} emails</span>${left ? `<span class="left">${left} left</span>` : '<span class="ok">all checked</span>'}<i class="bar" style="--p:${pct}"></i></div>`;
+        return `<div class="row"><a href="#d-${d.date}"><b>${relDay(d.date)}</b><span class="rd">${/\d/.test(relDay(d.date)) ? new Date(d.date + 'T00:00:00').toLocaleDateString('en-IN', {weekday: 'long'}) : shortDate(d.date)}</span></a><span class="meta">${d.emails} emails</span>${left ? `<span class="left">${left} left</span>` : '<span class="ok">all checked</span>'}<i class="bar" style="--p:${pct}"></i></div>`;
       }).join('');
     } else html = '<p class="empty">Page not found.</p>';
   } catch (err) { html = '<p class="empty">Could not load this page.</p>'; }
