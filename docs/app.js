@@ -6,18 +6,23 @@ try { DONE = new Set(JSON.parse(localStorage.getItem('done') || '[]')); } catch 
 const persist = () => { try { localStorage.setItem('done', JSON.stringify([...DONE])); } catch (e) {} };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDate = d => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+const relDay = d => { const a = new Date(d + 'T00:00:00'), n = new Date(); n.setHours(0, 0, 0, 0); const k = Math.round((n - a) / 864e5); return k === 0 ? 'Today' : k === 1 ? 'Yesterday' : k > 1 && k < 7 ? a.toLocaleDateString('en-IN', {weekday: 'long'}) : a.toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'}); };
+const shortDate = d => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', {day: 'numeric', month: 'short'});
 const b64 = s => Uint8Array.from(atob(s.trim()), c => c.charCodeAt(0));
 const needs = e => !!(e.action || e.deadline || e.reply_required);
 const rank = e => ORDER[e.importance] * 2 + (needs(e) ? 0 : 1);
 const sortE = l => [...l].sort((a, b) => rank(a) - rank(b) || a.received.localeCompare(b.received));
 const leftOf = l => l.filter(e => !DONE.has(e.id) && e.importance !== 'Promotional').length;
 function toast(msg, undo) {
-  let t = document.getElementById('toast');
-  if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
-  t.innerHTML = `<span>${esc(msg)}</span>` + (undo ? '<button type="button">Undo</button>' : '');
-  t.classList.add('show'); clearTimeout(TOAST_T);
-  TOAST_T = setTimeout(() => t.classList.remove('show'), 6000);
-  if (undo) t.querySelector('button').onclick = () => { undo(); t.classList.remove('show'); };
+  let box = document.getElementById('toasts');
+  if (!box) { box = document.createElement('div'); box.id = 'toasts'; document.body.appendChild(box); }
+  const t = document.createElement('div'); t.className = 'toast';
+  t.innerHTML = `<span>${esc(msg)}</span>` + (undo ? '<button type="button">Undo</button>' : '') + '<i></i>';
+  const close = () => { t.classList.remove('show'); setTimeout(() => t.remove(), 260); };
+  if (undo) t.querySelector('button').onclick = () => { undo(); close(); };
+  box.appendChild(t); requestAnimationFrame(() => t.classList.add('show'));
+  setTimeout(close, 6000);
+  while (box.children.length > 3) box.firstChild.remove();
 }
 const gmail = id => 'https://mail.google.com/mail/u/0/#all/' + encodeURIComponent(id);
 
@@ -78,7 +83,7 @@ function listHTML() {
   }
   if (q && !src.length) h += '<p class="empty">No matches.</p>';
   else if (!core.length && CUR.length) h += '<div class="empty ok"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><path d="m15 25 6 6 12-13"/></svg><b>All caught up</b><span>Nothing left to check.</span></div>';
-  if (promo.length) h += `<div class="sec">Promotional and newsletters (${promo.length}) <a href="#" data-promo>${PROMO ? 'hide' : 'show'}</a> <a href="#" data-allpromo>check all</a></div>` + (PROMO || q ? promo.map(e => entry(e, ++n)).join('') : '');
+  if (promo.length) h += `<div class="sec">Promotional and newsletters (${promo.length}) <a href="#" data-promo>${PROMO ? 'hide' : 'show'}</a></div>` + (PROMO || q ? promo.map(e => entry(e, ++n)).join('') : '');
   if (chk.length) h += `<div class="sec">Checked (${chk.length}) <a href="#" data-chk>${CHK ? 'hide' : 'show'}</a></div>` + (CHK ? chk.map((e, i) => entry(e, i + 1)).join('') : '');
   return h;
 }
@@ -89,7 +94,23 @@ function refresh() {
   const nd = document.getElementById('nextday');
   if (nd) { const n = leftOf(CUR) === 0 && INDEX.days.find(x => x.date !== CURD && CACHE[x.date] && leftOf(CACHE[x.date].emails) > 0); nd.innerHTML = n ? `<a class="next" href="#d-${n.date}">Next day with unchecked mail &rarr;</a>` : ''; }
   if (s) s.textContent = `${CUR.length} emails | ${CUR.filter(e => e.importance === 'Important').length} important | ${leftOf(CUR)} left to check`;
-  if (LATEST) document.title = (leftOf(CUR) ? `(${leftOf(CUR)}) ` : '') + 'Daily Brief';
+  badges();
+}
+let FAV = -1;
+function favicon(n) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = '#161616'; x.beginPath(); x.moveTo(16, 0); x.arcTo(64, 0, 64, 64, 16); x.arcTo(64, 64, 0, 64, 16); x.arcTo(0, 64, 0, 0, 16); x.arcTo(0, 0, 64, 0, 16); x.fill();
+  x.fillStyle = '#FFB59C'; x.font = '600 38px sans-serif'; x.textAlign = 'center'; x.fillText('D', 30, 47);
+  if (n > 0) { x.fillStyle = '#E8795A'; x.beginPath(); x.arc(46, 18, 16, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = '700 ' + (n > 9 ? 18 : 22) + 'px sans-serif'; x.fillText(n > 99 ? '99+' : n, 46, n > 9 ? 24 : 26); }
+  const l = document.querySelector('link[rel=icon]'); if (l) l.href = c.toDataURL();
+}
+function badges() {
+  const D = INDEX ? INDEX.days : []; if (!D.length) return;
+  const lf = d => CACHE[d.date] ? leftOf(CACHE[d.date].emails) : 0, l0 = lf(D[0]), tot = D.reduce((a, d) => a + lf(d), 0);
+  const set = (h, n) => { const b = document.querySelector(`#nav a[href="${h}"] .bd`); if (b) { b.textContent = n; b.hidden = !n; } };
+  set('#today', l0); set('#past', tot - l0);
+  document.title = (tot ? `(${tot}) ` : '') + 'Daily Brief';
+  if (tot !== FAV) { FAV = tot; favicon(tot); if (navigator.setAppBadge) (tot ? navigator.setAppBadge(tot) : navigator.clearAppBadge()).catch(() => {}); }
 }
 function dayView(d, b) {
   const D = INDEX.days, i = D.findIndex(x => x.date === d);
@@ -97,7 +118,7 @@ function dayView(d, b) {
   const nav = [i < D.length - 1 ? `<a href="#d-${D[i + 1].date}">&larr; older</a>` : '', i > 0 ? `<a href="#d-${D[i - 1].date}">newer &rarr;</a>` : ''].filter(Boolean).join(' | ');
   const fails = (b.failed_items || []).map(f => `<div class="row"><a href="${gmail(f.id)}" target="_blank" rel="noopener">${esc(f.subject)}</a></div>`).join('');
   const hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
-  return `<div class="head">${LATEST ? `<div class="hi">${greet}, Sadique</div>` : ''}<b>Mail received on ${fmtDate(d)}</b> <span class="meta">${nav}</span><br><span id="stat"></span></div>
+  return `<div class="head">${LATEST ? `<div class="hi">${greet}, Sadique</div>` : ''}<b>${relDay(d)}</b><span class="dt">Mail received · ${fmtDate(d)}</span> <span class="meta">${nav}</span><br><span id="stat"></span></div>
     ${b.partial ? '<div class="warn">Incomplete: only part of this day was processed.</div>' : ''}
     <div id="list"></div>
     <div id="nextday"></div>
@@ -120,7 +141,8 @@ async function route() {
     else if (h === 'past') {
       const bs = await Promise.all(days.map(d => getDay(d.date)));
       html = '<div class="head"><b>Past briefs</b></div>' + days.map((d, i) => ({d, left: leftOf(bs[i].emails)})).sort((a, b) => (b.left > 0) - (a.left > 0)).map(({d, left}) => {
-        return `<div class="row"><a href="#d-${d.date}">${fmtDate(d.date)}</a> <span class="meta">${d.emails} emails</span> ${left ? `<span class="left">${left} left to check</span>` : '<span class="meta">all checked</span>'}</div>`;
+        const tot = bs[days.indexOf(d)].emails.filter(e => e.importance !== 'Promotional').length, pct = tot ? Math.round((tot - left) / tot * 100) : 100;
+        return `<div class="row"><a href="#d-${d.date}">${relDay(d.date)}</a><span class="meta">${shortDate(d.date)} · ${d.emails} emails</span>${left ? `<span class="left">${left} left</span>` : '<span class="ok">all checked</span>'}<i class="bar" style="--p:${pct}"></i></div>`;
       }).join('');
     } else html = '<p class="empty">Page not found.</p>';
   } catch (err) { html = '<p class="empty">Could not load this page.</p>'; }
@@ -131,7 +153,7 @@ async function route() {
 function toggle(id) {
   const el = document.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
   const go = () => { DONE.has(id) ? DONE.delete(id) : DONE.add(id); persist(); refresh(); if (navigator.vibrate) navigator.vibrate(8); };
-  if (el && !DONE.has(id) && !CHK && !matchMedia('(prefers-reduced-motion:reduce)').matches) { el.classList.add('leaving'); setTimeout(go, 190); } else go();
+  if (el && !DONE.has(id) && !CHK && !matchMedia('(prefers-reduced-motion:reduce)').matches) { el.style.height = el.offsetHeight + 'px'; void el.offsetHeight; el.classList.add('leaving'); setTimeout(go, 240); } else go();
 }
 
 document.addEventListener('click', ev => {
@@ -166,7 +188,7 @@ document.addEventListener('keydown', ev => {
     const el = items[Math.max(0, Math.min(items.length - 1, n))];
     if (!el) return;
     items.forEach(x => x.classList.toggle('sel', x === el)); SELID = el.dataset.id;
-    el.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    el.scrollIntoView({block: 'center', behavior: 'smooth'});
   };
   if (k === 'j') pick(cur + 1);
   else if (k === 'k') pick(cur < 0 ? 0 : cur - 1);
@@ -174,7 +196,7 @@ document.addEventListener('keydown', ev => {
     const id = SELID, was = DONE.has(id), nxt = items[cur + 1] || items[cur - 1];
     SELID = nxt ? nxt.dataset.id : null; toggle(id);
     toast(was ? 'Unchecked' : 'Checked', () => toggle(id));
-    const s = document.querySelector('#list .item.sel'); if (s) s.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    const s = document.querySelector('#list .item.sel'); if (s) s.scrollIntoView({block: 'center', behavior: 'smooth'});
   }
   else if (k === 'o' && cur >= 0) { const id = SELID; window.open(gmail(id), '_blank', 'noopener'); markDone(id); }
   else if (k === 'e' && cur >= 0) { const m = items[cur].querySelector('.more'); m.hidden = !m.hidden; }
@@ -194,11 +216,11 @@ document.addEventListener('touchmove', ev => {
   const dx = ev.touches[0].clientX - TX.x, dy = ev.touches[0].clientY - TX.y;
   if (!TX.go && Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { TX = null; return; }
   if (dx > 12) TX.go = true;
-  if (TX.go) { TX.dx = Math.max(0, Math.min(dx, 140)); TX.it.style.transition = 'none'; TX.it.style.transform = `translateX(${TX.dx}px)`; TX.it.classList.toggle('arm', TX.dx > 90); }
+  if (TX.go) { TX.dx = Math.max(0, Math.min(dx, 140)); TX.it.classList.add('swiping'); TX.it.style.setProperty('--dx', TX.dx + 'px'); TX.it.classList.toggle('arm', TX.dx > 90); }
 }, {passive: true});
 const endSwipe = act => {
   if (!TX) return;
-  const {it, dx} = TX; TX = null; it.style.transition = ''; it.style.transform = ''; it.classList.remove('arm');
+  const {it, dx} = TX; TX = null; it.classList.remove('swiping', 'arm'); it.style.removeProperty('--dx');
   if (act && dx > 90) { const id = it.dataset.id, was = DONE.has(id); toggle(id); toast(was ? 'Unchecked' : 'Checked', () => toggle(id)); }
 };
 document.addEventListener('touchend', () => endSwipe(true), {passive: true});

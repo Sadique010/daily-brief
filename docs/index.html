@@ -18,14 +18,15 @@
   <aside id="bar">
     <div class="brandrow"><span class="logo" title="Shortcuts: j/k move, x check, o open, e expand, [ ] change day">D</span><b class="brand">Daily Brief</b></div>
     <nav id="nav" hidden>
-      <a href="#today"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3.5 7.5 8.5 6 8.5-6"/></svg>Today</a>
-      <a href="#past"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Past briefs</a>
-      <a href="#" id="lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Lock</a>
+      <a href="#today"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3.5 7.5 8.5 6 8.5-6"/></svg><span class="lb">Today</span><span class="bd" hidden></span></a>
+      <a href="#past"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="lb">Past briefs</span><span class="bd" hidden></span></a>
+      <a href="#" id="lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span class="lb">Lock</span></a>
     </nav>
     <div class="side-bottom"><a class="side-foot" href="privacy.html">Privacy</a></div>
   </aside>
   <div id="content">
     <form id="gate" class="head">
+      <span class="logo big">D</span>
       <h2>Unlock your briefs</h2>
       <p>Enter your passphrase to decrypt your daily summaries.</p>
       <div class="field">
@@ -35,7 +36,7 @@
       <label><input type="checkbox" id="remember" checked> Remember on this device (anyone using this browser profile can then open your briefs)</label>
       <div id="msg" class="meta"></div>
     </form>
-    <div id="main"></div>
+    <div id="main"><div class="sk"><i class="sk-head"></i><div class="sk-item"><i class="c"></i><div><i class="l w40"></i><i class="l w70"></i><i class="l w90"></i></div></div><div class="sk-item"><i class="c"></i><div><i class="l w40"></i><i class="l w70"></i><i class="l w90"></i></div></div><div class="sk-item"><i class="c"></i><div><i class="l w40"></i><i class="l w70"></i><i class="l w90"></i></div></div></div></div>
   </div>
 </div>
 <script src="app.js"></script>
@@ -48,12 +49,12 @@ const [a,b,c]=n.map(Number),pct=a?Math.round((a-c)/a*100):100;
 let k=s.parentNode.querySelector('.kpis');if(!k){k=document.createElement('div');k.className='kpis';s.after(k);
 const ch=document.createElement('div');ch.className='chips';ch.innerHTML=`<input type="search" id="q" placeholder="Search  ( / )" autocomplete="off" aria-label="Search emails"><button type="button" class="chip${m.dataset.f==='action'?' on':''}" data-f="action">Needs action</button><button type="button" class="mark" data-markall>Check all</button>`;k.after(ch);const q=ch.querySelector('#q');q.value=Q;q.oninput=e=>{Q=e.target.value;refresh()};q.onkeydown=e=>{if(e.key==='Escape'){q.value=Q='';refresh();q.blur()}};
 try{if(matchMedia('(pointer:coarse)').matches&&!localStorage.getItem('hint')){localStorage.setItem('hint','1');toast('Tip: swipe a card right to check it, pull down to refresh')}}catch(e){}}
-if(!k.firstChild)k.innerHTML='<div class="sum2"><span><b>0</b> left to check</span><span></span></div><i style="--p:0%"></i>';
-const bb=k.querySelector('b');cu(bb,+bb.textContent||0,c);k.querySelector('.sum2 span:last-child').textContent=pct+'% done';
-const bar=k.querySelector('i');requestAnimationFrame(()=>requestAnimationFrame(()=>bar.style.setProperty('--p',pct+'%')))};
+if(!k.firstChild)k.innerHTML='<div class="ring" style="--p:0"><b>0</b><small>left</small></div>';
+const bb=k.querySelector('b'),rg=k.firstChild;cu(bb,+bb.textContent||0,c);rg.title=pct+'% checked';
+requestAnimationFrame(()=>requestAnimationFrame(()=>rg.style.setProperty('--p',pct)))};
 new MutationObserver(kp).observe(m,{childList:true,subtree:true,characterData:true});
 m.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;m.dataset.f=m.dataset.f===b.dataset.f?'all':b.dataset.f;b.classList.toggle('on',m.dataset.f==='action')});
-let ly=scrollY;addEventListener('scroll',()=>{const y=scrollY,hd=document.querySelector('#main .head');if(hd)hd.classList.toggle('away',y>ly&&y>140);ly=y},{passive:true});
+let ly=scrollY;addEventListener('scroll',()=>{const y=scrollY,hd=document.querySelector('#main .head');if(hd){hd.classList.toggle('away',y>ly&&y>140);hd.classList.toggle('stuck',y>10)}ly=y},{passive:true});
 addEventListener('hashchange',act);act();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});})();
 </script>
